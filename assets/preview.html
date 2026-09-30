@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水墨晕染 · 模块预览</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #14161a; color: #e6e8ec; }
+  body { display: flex; flex-direction: column; height: 100vh; }
+  .muted { color: #8b929c; font-size: 12px; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #1c1f26; border-bottom: 1px solid #2a2e37; flex-wrap: wrap; }
+  .brand { font-weight: 700; letter-spacing: .5px; }
+  button { background: #262a33; color: #e6e8ec; border: 1px solid #3a3f4a; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  button:hover { background: #313641; }
+  button.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+  button.primary:hover { background: #2f6fe0; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  select { background: #262a33; color: #e6e8ec; border: 1px solid #3a3f4a; border-radius: 6px; padding: 5px 10px; font-size: 14px; max-width: 320px; }
+  .spacer { flex: 1; }
+  .dirty { color: #f5a623; font-weight: 600; font-size: 13px; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .stage-wrap { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; }
+  canvas { display: block; max-width: 100%; max-height: calc(100vh - 190px); box-shadow: 0 8px 40px rgba(0,0,0,.5); background: #F6FBFF; border-radius: 6px; touch-action: none; }
+  .hint { padding: 40px; color: #9aa1ab; font-size: 14px; line-height: 1.8; max-width: 680px; }
+  .hint b { color: #e6e8ec; }
+  .hint code { background: #262a33; padding: 1px 6px; border-radius: 4px; color: #7fb0ff; }
+  .side { width: 310px; flex: 0 0 310px; background: #1c1f26; border-left: 1px solid #2a2e37; overflow: auto; padding: 12px 14px; }
+  .side h3 { margin: 12px 0 6px; font-size: 13px; color: #cfd4dc; }
+  .side h3:first-child { margin-top: 4px; }
+  .tip { margin: 0 0 6px; }
+  .elist, .sublist { list-style: none; margin: 0 0 6px; padding: 0; font-size: 12.5px; }
+  .elist li { padding: 7px 9px; border-radius: 5px; margin-bottom: 3px; background: #22262e; cursor: grab; display: flex; gap: 8px; align-items: baseline; }
+  .elist li.sel { background: #4a3a14; outline: 1px solid #f5a623; }
+  .elist li.dragging { opacity: .4; }
+  .elist li.over { outline: 1px dashed #3b82f6; }
+  .elist li .grip { color: #5b6270; cursor: grab; }
+  .elist li .o { color: #f5a623; font-weight: 700; }
+  .elist li .t { color: #7fb0ff; font-variant-numeric: tabular-nums; }
+  .elist li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sublist li { padding: 6px 9px; border-radius: 5px; margin-bottom: 3px; background: #20242c; cursor: pointer; display: flex; gap: 8px; align-items: baseline; color: #c3c9d2; }
+  .sublist li.sel { background: #123; outline: 1px solid #3b82f6; color: #dbe6ff; }
+  .sublist li .o { color: #7fb0ff; font-weight: 700; }
+  .sublist li .s { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sublist li.empty .s { color: #6b7280; font-style: italic; }
+  .fields { display: grid; grid-template-columns: auto 1fr; gap: 7px 8px; align-items: center; font-size: 12.5px; }
+  .fields label { color: #b8bec8; }
+  .fields input, .fields select { background: #262a33; color: #e6e8ec; border: 1px solid #3a3f4a; border-radius: 5px; padding: 5px 6px; width: 100%; font-size: 12.5px; }
+  .fields input:disabled { opacity: .55; }
+  textarea#f_sub { width: 100%; background: #262a33; color: #e6e8ec; border: 1px solid #3a3f4a; border-radius: 5px; padding: 6px 7px; font-size: 12.5px; resize: vertical; font-family: inherit; }
+  textarea#f_sub:disabled { opacity: .55; }
+  .row-btns { display: flex; gap: 8px; margin: 10px 0; }
+  .controls { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #1c1f26; border-top: 1px solid #2a2e37; }
+  .play { flex: 0 0 auto; width: 38px; height: 38px; font-size: 15px; }
+  #timeline { flex: 1; accent-color: #3b82f6; }
+  .tlabel { font-variant-numeric: tabular-nums; color: #b8bec8; font-size: 13px; min-width: 130px; text-align: right; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #22c55e; color: #062; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+  .toast.show { opacity: 1; }
+  .toast.err { background: #ef4444; color: #fff; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">水墨晕染 · 模块预览</div>
+  <button id="openBtn" class="primary">载入项目</button>
+  <button id="prevBtn" disabled>‹</button>
+  <select id="sceneSel" disabled></select>
+  <button id="nextBtn" disabled>›</button>
+  <span id="sceneCount" class="muted"></span>
+  <label class="muted" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="overlayToggle"> 多边形轮廓</label>
+  <span class="spacer"></span>
+  <span id="dirtyFlag" class="dirty"></span>
+  <button id="saveBtn" disabled>保存本场景</button>
+  <button id="saveAllBtn" class="primary" disabled>全部保存</button>
+</div>
+
+<div class="body">
+  <div class="stage-wrap">
+    <div id="hint" class="hint">正在载入图片与标注…</div>
+    <canvas id="canvas" hidden></canvas>
+  </div>
+  <aside class="side" id="side" hidden>
+    <h3>出场模块 <span id="elemCount" class="muted"></span></h3>
+    <p class="tip muted">拖动顶点微调多边形，拖动内部移动；列表可调整出场顺序</p>
+    <ul id="elist" class="elist"></ul>
+    <div class="row-btns">
+      <button id="addBtn">＋ 新增模块</button>
+      <button id="delBtn" disabled>删除选中</button>
+    </div>
+    <h3>选中模块</h3>
+    <div class="fields" id="fields">
+      <label for="f_label">名称</label><input type="text" id="f_label" disabled>
+      <label for="f_matte">组合方式</label><select id="f_matte" disabled><option value="paint">整体图文</option><option value="ink">文字色素</option></select>
+      <label>x</label><input type="number" id="f_x" min="0" disabled>
+      <label>y</label><input type="number" id="f_y" min="0" disabled>
+      <label>宽</label><input type="number" id="f_w" min="1" disabled>
+      <label>高</label><input type="number" id="f_h" min="1" disabled>
+<label>开始(ms)</label><input type="number" id="f_start" min="0" step="100" disabled>
+      <label>结束(ms)</label><input type="number" id="f_end" min="0" step="100" disabled>
+      <label>时长(ms)</label><input type="number" id="f_dur" disabled>
+    </div>
+    <h3>字幕</h3>
+    <textarea id="f_sub" rows="3" placeholder="这个模块对应的口播内容" disabled></textarea>
+    <ul id="sublist" class="sublist"></ul>
+  </aside>
+</div>
+
+<div id="nowCue" style="padding:8px 16px;text-align:center;background:#1c232b;font-size:15px;min-height:38px">按口播逐模块晕染 · 点击播放试听</div>
+<audio id="narration" src="source-audio" preload="auto"></audio>
+<div class="controls">
+  <button id="playBtn" class="play" disabled>▶</button>
+  <input type="range" id="timeline" min="0" max="1000" value="0" disabled>
+  <span id="tlabel" class="tlabel">0.00s / 0.00s</span>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const localMode = window.SRT2VIDEO_LOCAL === true;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+const canvas = $('canvas'), ctx = canvas.getContext('2d');
+const mask = document.createElement('canvas'), maskCtx = mask.getContext('2d');
+
+
+const S = { scenes: [], idx: -1, cfg: null,
+            source: null, paper: '#F6FBFF', time: 0, sel: 0, playing: false, last: 0,
+            showOverlay: false, dirty: new Set(), drag: null, dragRow: -1 };
+
+const els = () => S.cfg ? S.cfg.elements : [];
+const endMs = e => e.reveal.startMs + e.reveal.durationMs;
+function totalMs() {
+  return S.cfg ? S.cfg.sceneDurationMs : 0;
+}
+
+// ---------- 载入项目 ----------
+$('openBtn').addEventListener('click', openDir);
+async function openDir() {
+  if (!localMode) { toast('请通过项目预览服务打开页面', true); return; }
+  try {
+    if (S.dirty.size) { toast('请先保存未保存的修改，再重新载入', true); return; }
+    const response = await fetch('api/scenes');
+    if (!response.ok) throw new Error('项目预览服务不可用');
+    const data = await response.json();
+    S.audioAvailable = data.audioAvailable !== false;
+    activateScenes(data.scenes);
+    $('openBtn').textContent = '重新载入';
+    $('openBtn').title = data.project;
+  } catch (e) { toast('载入失败：' + e.message, true); }
+}
+function activateScenes(scenes) {
+  if (!scenes.length) { toast('目录里没有成对的图片和标注', true); return; }
+  S.scenes = scenes; S.dirty.clear();
+  $('dirtyFlag').textContent = '';
+  const sel = $('sceneSel');
+  sel.innerHTML = scenes.map((s, i) => `<option value="${i}">${i+1}. ${escapeHtml(s.name)}${s.hasConfig ? '' : '（未标注）'}</option>`).join('');
+  sel.disabled = $('prevBtn').disabled = $('nextBtn').disabled = false;
+  $('sceneCount').textContent = `共 ${scenes.length} 张（${scenes.filter(s=>s.hasConfig).length} 张带标注）`;
+  $('hint').hidden = true; canvas.hidden = false; $('side').hidden = false;
+  $('playBtn').disabled = $('timeline').disabled = false;
+  loadScene(0);
+}
+
+// ---------- 载入单场景 ----------
+$('sceneSel').addEventListener('change', e => loadScene(+e.target.value));
+$('prevBtn').addEventListener('click', () => loadScene(S.idx - 1));
+$('nextBtn').addEventListener('click', () => loadScene(S.idx + 1));
+function loadScene(i) {
+  if (i < 0 || i >= S.scenes.length) return;
+  pause(); S.idx = i; S.sel = 0; S.time = 0;
+  const request = S.loadRequest = (S.loadRequest||0)+1;
+  $('sceneSel').value = i;
+  const sc = S.scenes[i];
+  const img = new Image();
+  img.onload = async () => {
+    if(request !== S.loadRequest)return;
+    S.decorativeBackground=null;
+    if(sc.backgroundUrl){
+      const bg = new Image();
+      try{await new Promise((resolve,reject)=>{bg.onload=resolve;bg.onerror=reject;bg.src=sc.backgroundUrl;});}
+      catch(err){toast('完整装饰底图加载失败',true);return;}
+      if(request !== S.loadRequest)return;
+      S.decorativeBackground=bg;
+    }
+    S.source = img;
+    S.cfg = sc.cfg;
+    samplePaper();
+    updateSaveBtns(); syncEditor(); renderList(); renderSubs(); setTime(0); // 轮廓模式可在0时点检查源图
+  };
+  img.onerror = () => toast('图片加载失败：' + sc.imgName, true);
+  img.src = sc.imgUrl;
+}
+// 与离线渲染器共用的确定性扩散模型：湿润边缘、低频形变和纸纹。
+const bloomCache = new Map();
+const layer = document.createElement('canvas'), layerCtx = layer.getContext('2d');
+const alpha = document.createElement('canvas'), alphaCtx = alpha.getContext('2d');
+const hash = (x,y,s) => {const v=Math.sin(x*127.1+y*311.7+s*17.3)*43758.5453;return v-Math.floor(v);};
+const smooth = x => x*x*(3-2*x);
+function noise(x,y,s){
+  const ix=Math.floor(x),iy=Math.floor(y),fx=smooth(x-ix),fy=smooth(y-iy);
+  const a=hash(ix,iy,s),b=hash(ix+1,iy,s),c=hash(ix,iy+1,s),d=hash(ix+1,iy+1,s);
+  return (a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy;
+}
+function arrival(r,seed){
+  const gw=Math.max(12,Math.round(384*r.width/Math.max(r.width,r.height)));
+  const gh=Math.max(12,Math.round(384*r.height/Math.max(r.width,r.height)));
+  const key=[gw,gh,seed].join(':'); if(bloomCache.has(key))return bloomCache.get(key);
+  const field=new Float32Array(gw*gh);let lo=Infinity,hi=-Infinity;
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){
+    const u=x/(gw-1),v=y/(gh-1);
+    const a=u+.095*(noise(u*2.5,v*2.5,seed+1)-.5);
+    const b=v+.095*(noise(u*2.5,v*2.5,seed+2)-.5);
+    const cx=.46+.055*Math.sin(seed),cy=.49+.045*Math.cos(seed);
+    const d1=Math.hypot((a-cx)/.78,(b-cy)/.74);
+    const d2=Math.hypot((a-.25)/.80,(b-.65)/.78)+.08;
+    const d3=Math.hypot((a-.73)/.80,(b-.31)/.78)+.13;
+    const z=Math.min(d1,d2,d3)+.12*(noise(u*3,v*3,seed+3)-.5)+.06*(noise(u*8,v*8,seed+4)-.5)+.018*(noise(u*33,v*33,seed+5)-.5);
+    field[y*gw+x]=z;lo=Math.min(lo,z);hi=Math.max(hi,z);
+  }
+  for(let i=0;i<field.length;i++)field[i]=(field[i]-lo)/(hi-lo);
+  const out={field,gw,gh};bloomCache.set(key,out);return out;
+}
+let allowedKey='',allowedLayers=[];
+function polygonsOf(e){return e.polygons||[];}
+function polygonsPath(cc,polys){cc.beginPath();for(const poly of polys){cc.moveTo(...poly[0]);for(const pt of poly.slice(1))cc.lineTo(...pt);cc.closePath();}}
+function cubicPath(cc,paths){
+  cc.beginPath();for(const path of paths)for(const c of path){
+    if(c[0]==='M')cc.moveTo(c[1],c[2]);
+    else if(c[0]==='C')cc.bezierCurveTo(...c.slice(1));
+    else if(c[0]==='L')cc.lineTo(c[1],c[2]);
+    else if(c[0]==='Z')cc.closePath();
+  }
+}
+function polygonPath(cc,e){if(e.cutouts)cubicPath(cc,e.cutouts.map(c=>c.path));else polygonsPath(cc,polygonsOf(e));}
+function groupSources(arr,w,h){
+  const key=S.idx+JSON.stringify(arr.map(e=>[e.region,e.polygons,e.cutouts,e.label,e.matte,e.reveal.protectedRegions]));
+  if(key===allowedKey)return allowedLayers;allowedKey=key;
+  const src=document.createElement('canvas');src.width=w;src.height=h;const sc=src.getContext('2d');sc.drawImage(S.source,0,0,w,h);
+  const pixels=sc.getImageData(0,0,w,h),ink=sc.createImageData(w,h);
+  for(let j=0;j<w*h;j++)ink.data[j*4+3]=Math.round(255*smooth(clamp((255-Math.min(pixels.data[j*4],pixels.data[j*4+1],pixels.data[j*4+2])-8)/65,0,1)));
+  const inkCanvas=document.createElement('canvas');inkCanvas.width=w;inkCanvas.height=h;inkCanvas.getContext('2d').putImageData(ink,0,0);
+  const mattes=arr.map(e=>{
+    const c=document.createElement('canvas');c.width=w;c.height=h;const cc=c.getContext('2d');
+    if(e.type==='background'){cc.drawImage(S.decorativeBackground,0,0,w,h);return c;}
+    const matte=document.createElement('canvas');matte.width=w;matte.height=h;const mc=matte.getContext('2d');
+    const cuts=e.cutouts||polygonsOf(e).map(poly=>({path:[['M',...poly[0]],...poly.slice(1).map(pt=>['L',...pt]),['Z']],matte:e.matte,edgeFeatherPx:0}));
+    for(const cut of cuts){
+      const shape=document.createElement('canvas');shape.width=w;shape.height=h;const sh=shape.getContext('2d');
+      cubicPath(sh,[cut.path]);sh.fill();
+      const soft=document.createElement('canvas');soft.width=w;soft.height=h;const so=soft.getContext('2d');
+      const edge=cut.edgeFeatherPx??12;
+      so.filter=edge?`blur(${edge/2}px)`:'none';so.drawImage(shape,0,0);so.filter='none';
+      if(cut.matte==='ink'){so.globalCompositeOperation='destination-in';so.drawImage(inkCanvas,0,0);}
+      mc.drawImage(soft,0,0);
+    }
+    // Protection is applied only to foreground groups. The independent background stays intact.
+    for(const r of e.reveal.protectedRegions||[]){mc.globalCompositeOperation='destination-out';mc.fillRect(r.x,r.y,r.width,r.height);}
+    return matte;
+  });
+  if(S.cfg.protectFutureForeground){
+    const future=document.createElement('canvas');future.width=w;future.height=h;const fc=future.getContext('2d');
+    for(let i=arr.length-1;i>0;i--){
+      const mc=mattes[i].getContext('2d'),raw=mc.getImageData(0,0,w,h),occupied=mc.createImageData(w,h);
+      for(let j=0;j<w*h;j++)if(raw.data[j*4+3]>5&&ink.data[j*4+3]>38)occupied.data[j*4+3]=255;
+      mc.globalCompositeOperation='destination-out';mc.drawImage(future,0,0);mc.globalCompositeOperation='source-over';
+      const mask=document.createElement('canvas');mask.width=w;mask.height=h;mask.getContext('2d').putImageData(occupied,0,0);
+      for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy<=9)fc.drawImage(mask,dx,dy);
+    }
+  }
+  allowedLayers=arr.map((e,i)=>{
+    if(e.type==='background')return mattes[i];
+    const c=document.createElement('canvas');c.width=w;c.height=h;const cc=c.getContext('2d');
+    cc.drawImage(S.source,0,0,w,h);cc.globalCompositeOperation='destination-in';cc.drawImage(mattes[i],0,0);return c;
+  });return allowedLayers;
+}
+function samplePaper(){S.paper=S.cfg.backgroundColor||'#F6FBFF';canvas.style.background=S.paper;allowedKey='';}
+const getProgress=(t,e)=>clamp((t-e.reveal.startMs)/e.reveal.durationMs,0,1);
+function render(){
+  if(!S.cfg||!S.source)return;
+  const w=S.cfg.canvas.width,h=S.cfg.canvas.height;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  ctx.fillStyle=S.paper;ctx.fillRect(0,0,w,h);
+  const arr=els();
+  if(!S.playing&&S.time===0&&S.showOverlay){ctx.drawImage(S.source,0,0,w,h);}
+  else{
+    const sources=groupSources(arr,w,h);
+    arr.forEach((e,i)=>{
+      const p=getProgress(S.time,e);if(p<=0)return;
+      if(p>=1){ctx.drawImage(sources[i],0,0);return;}
+      const r=e.region,{field,gw,gh}=arrival(r,e.reveal.seed||i+1);
+      alpha.width=gw;alpha.height=gh;
+      const data=alphaCtx.createImageData(gw,gh),f=S.cfg.bloom?.feather||.055;
+      for(let j=0;j<field.length;j++){
+        const a=smooth(clamp((p*(1+f)-field[j])/f,0,1));
+        data.data[j*4+3]=Math.round(a*255);
+      }
+      alphaCtx.putImageData(data,0,0);
+      layer.width=r.width;layer.height=r.height;
+      layerCtx.drawImage(sources[i],r.x,r.y,r.width,r.height,0,0,r.width,r.height);
+      layerCtx.globalCompositeOperation='destination-in';
+      layerCtx.drawImage(alpha,0,0,r.width,r.height);
+      layerCtx.globalCompositeOperation='source-over';
+      ctx.drawImage(layer,r.x,r.y);
+    });
+  }
+  const cue=(S.cfg.cues||[]).find(c=>c.startMs<=S.time&&c.endMs>S.time);
+  $('nowCue').textContent=cue?cue.text:'按口播逐模块晕染 · 已出现内容持续保留';
+  if(S.showOverlay&&arr.length)drawOverlay();
+}
+$('overlayToggle').addEventListener('change',e=>{S.showOverlay=e.target.checked;render();});
+
+function bboxFromPolygons(e){
+  const pts=e.cutouts?e.cutouts.flatMap(c=>c.path.flatMap(cmd=>Array.from({length:(cmd.length-1)/2},(_,i)=>cmd.slice(1+i*2,3+i*2)))):polygonsOf(e).flat();
+  const pad=e.cutouts?18:0,x=Math.max(0,Math.min(...pts.map(p=>p[0]))-pad),y=Math.max(0,Math.min(...pts.map(p=>p[1]))-pad);
+  e.region={x,y,width:Math.min(S.cfg.canvas.width-1,Math.max(...pts.map(p=>p[0]))+pad)-x+1,height:Math.min(S.cfg.canvas.height-1,Math.max(...pts.map(p=>p[1]))+pad)-y+1};
+}
+function reshapePolygons(e,old){
+  if(!e.polygons&&!e.cutouts)return;
+  const r=e.region;
+  if(['x','y','width','height'].every(k=>r[k]===old[k]))return;
+  if(e.cutouts){
+    for(const cut of e.cutouts)for(const cmd of cut.path)for(let j=1;j<cmd.length;j+=2){
+      cmd[j]=Math.round(r.x+(cmd[j]-old.x)*(r.width-1)/Math.max(1,old.width-1));
+      cmd[j+1]=Math.round(r.y+(cmd[j+1]-old.y)*(r.height-1)/Math.max(1,old.height-1));
+    }return;
+  }
+  e.polygons=e.polygons.map(poly=>poly.map(([x,y])=>[
+    Math.round(r.x+(x-old.x)*(r.width-1)/Math.max(1,old.width-1)),
+    Math.round(r.y+(y-old.y)*(r.height-1)/Math.max(1,old.height-1))]));
+}
+function drawOverlay(){
+  els().forEach((e,i)=>{
+    if(e.type==='background')return;
+    const focus=i===S.sel;ctx.save();
+    ctx.strokeStyle=focus?'#1278b8':'#388aaa';ctx.fillStyle=focus?'rgba(18,120,184,.08)':'rgba(56,138,170,.025)';
+    ctx.lineWidth=focus?3:2;polygonPath(ctx,e);ctx.fill();ctx.stroke();
+    const pt=e.cutouts?e.cutouts[0].path[0].slice(1):polygonsOf(e)[0][0];ctx.fillStyle='#1278b8';ctx.font='bold 20px "Microsoft YaHei"';ctx.textAlign='left';ctx.fillText(i+1,pt[0]+8,pt[1]-8);
+    if(focus){
+      ctx.fillStyle='#fff';ctx.lineWidth=2;
+      const pts=e.cutouts?e.cutouts.flatMap(c=>c.path.flatMap(cmd=>Array.from({length:(cmd.length-1)/2},(_,i)=>cmd.slice(1+i*2,3+i*2)))):polygonsOf(e).flat();
+      for(const [x,y] of pts){ctx.beginPath();ctx.arc(x,y,e.cutouts?4:7,0,Math.PI*2);ctx.fill();ctx.stroke();}
+    }
+    ctx.restore();
+  });
+}
+
+// ---------- 模块列表（可拖拽排序）----------
+function selectElem(i) { S.sel = i; syncEditor(); renderList(); renderSubs(); render(); }
+function renderList() {
+  const arr = els();
+  $('elemCount').textContent = `共 ${arr.length} 个`;
+  $('elist').innerHTML = arr.map((e, i) =>
+    `<li draggable="true" data-i="${i}" class="${i===S.sel?'sel':''}"><span class="grip">⋮⋮</span><span class="o">#${i+1}</span><span class="t">${(e.reveal.startMs/1000).toFixed(1)}s</span><span class="nm">${escapeHtml(e.label || '')}</span></li>`
+  ).join('');
+  $('elist').querySelectorAll('li').forEach(li => {
+    const i = +li.dataset.i;
+    li.addEventListener('click', () => selectElem(i));
+    li.addEventListener('dragstart', ev => { S.dragRow = i; li.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; });
+    li.addEventListener('dragend', () => { li.classList.remove('dragging'); $('elist').querySelectorAll('li').forEach(x => x.classList.remove('over')); });
+    li.addEventListener('dragover', ev => { ev.preventDefault(); li.classList.add('over'); });
+    li.addEventListener('dragleave', () => li.classList.remove('over'));
+    li.addEventListener('drop', ev => { ev.preventDefault(); reorder(S.dragRow, i); });
+  });
+}
+function reorder(from, to) {
+  const arr = els(); if (from < 0 || to < 0 || from === to) return;
+  if(arr[from].type==='background'||arr[to].type==='background'){toast('装饰背景固定为第一个模块',true);return;}
+  const [m] = arr.splice(from, 1); arr.splice(to, 0, m);
+  arr.forEach((e, i) => e.sequence = i + 1);       // 顺序即 sequence
+  S.sel = to; markDirty(); syncEditor(); renderList(); renderSubs(); render();
+}
+
+// ---------- 字幕列表（选中模块自动高亮）----------
+function renderSubs() {
+  const arr = els();
+  $('sublist').innerHTML = arr.map((e, i) => {
+    const txt = (e.subtitle || '').trim();
+    return `<li data-i="${i}" class="${i===S.sel?'sel':''} ${txt?'':'empty'}"><span class="o">#${i+1}</span><span class="s">${txt ? escapeHtml(txt) : '（无字幕）'}</span></li>`;
+  }).join('');
+  $('sublist').querySelectorAll('li').forEach(li => li.addEventListener('click', () => selectElem(+li.dataset.i)));
+}
+
+// ---------- 选中模块字段 ----------
+const F = ['f_label','f_x','f_y','f_w','f_h','f_matte','f_start','f_end','f_dur'];
+function syncEditor() {
+  const e = els()[S.sel], on = !!e;
+  F.forEach(id => $(id).disabled = !on); $('f_dur').disabled = true; $('f_sub').disabled = !on; $('delBtn').disabled = !on || e.type==='background';
+  if (!on) { F.forEach(id => $(id).value = ''); $('f_sub').value = ''; return; }
+  $('f_label').value = e.label || '';
+  ['x','y','width','height'].forEach((k, j) => $(['f_x','f_y','f_w','f_h'][j]).value = Math.round(e.region[k]));
+  $('f_matte').value = e.matte;
+  if(e.type==='background')for(const id of ['f_x','f_y','f_w','f_h','f_matte','f_start'])$(id).disabled=true;
+  $('f_start').value = e.reveal.startMs; $('f_end').value = endMs(e); $('f_dur').value = e.reveal.durationMs;
+  $('f_sub').value = e.subtitle || '';
+}
+function applyEditor() {
+  const e = els()[S.sel]; if (!e) return;
+  const oldRegion = {...e.region};
+  e.label = $('f_label').value || e.label;
+  e.region.x = Math.max(0, Math.round(+$('f_x').value || 0));
+  e.region.y = Math.max(0, Math.round(+$('f_y').value || 0));
+  e.region.width = Math.max(1, Math.round(+$('f_w').value || 1));
+  e.region.height = Math.max(1, Math.round(+$('f_h').value || 1));
+  e.region.x = clamp(e.region.x,0,S.cfg.canvas.width-1);
+  e.region.y = clamp(e.region.y,0,S.cfg.canvas.height-1);
+  e.region.width = Math.min(e.region.width,S.cfg.canvas.width-e.region.x);
+  e.region.height = Math.min(e.region.height,S.cfg.canvas.height-e.region.y);
+  reshapePolygons(e,oldRegion);
+  e.matte = $('f_matte').value;
+  let start = Math.max(0, Math.round(+$('f_start').value || 0));
+  let end = Math.max(start + 100, Math.round(+$('f_end').value || 0));
+  e.reveal.startMs = start; e.reveal.durationMs = end - start;
+  $('f_dur').value = e.reveal.durationMs; $('f_end').value = end;
+  
+  markDirty(); renderList(); renderSubs(); setTime(Math.min(S.time, totalMs())); render();
+}
+F.forEach(id => { if (id !== 'f_dur') $(id).addEventListener('input', applyEditor); });
+$('f_sub').addEventListener('input', () => { const e = els()[S.sel]; if (!e) return; e.subtitle = $('f_sub').value; markDirty(); renderSubs(); });
+
+// ---------- 增删 ----------
+$('addBtn').addEventListener('click', () => {
+  if (!S.cfg) return;
+  const arr = els(), W = S.cfg.canvas.width, H = S.cfg.canvas.height;
+  const seq = arr.length + 1;
+  const lastEnd = arr.length ? Math.max(...arr.map(endMs)) : 0;
+  const available=S.cfg.sceneDurationMs-(S.cfg.endingHoldMs??500)-lastEnd-200;
+  if(available<100){toast('本页没有足够出场时间，请先调整现有模块',true);return;}
+  const e = { id: `region_${seq}`, label: '新模块', sequence: seq, narrativeRole: '', type: 'module', subtitle: '',
+    region: { x: Math.round(W*0.1), y: Math.round(H*0.1), width: Math.round(W*0.25), height: Math.round(H*0.3) },
+    matte: 'paint', reveal: { seed: seq, startMs: lastEnd + 200, durationMs: Math.min(2000,available), protectedRegions: [] }, cueIndices: [] };
+  const r=e.region;e.polygons=[[[r.x,r.y],[r.x+r.width-1,r.y],[r.x+r.width-1,r.y+r.height-1],[r.x,r.y+r.height-1]]]; arr.push(e); S.sel = arr.length - 1; markDirty(); syncEditor(); renderList(); renderSubs(); render();
+});
+$('delBtn').addEventListener('click', () => {
+  const arr = els(); if (S.sel < 0 || S.sel >= arr.length || arr[S.sel].type==='background') return;
+  arr.splice(S.sel, 1); arr.forEach((e, i) => e.sequence = i + 1);
+  S.sel = Math.max(0, S.sel - 1); markDirty(); syncEditor(); renderList(); renderSubs(); render();
+});
+
+// ---------- 画布拖动 / 缩放 ----------
+function canvasPoint(evt){const b=canvas.getBoundingClientRect();return {x:(evt.clientX-b.left)*canvas.width/b.width,y:(evt.clientY-b.top)*canvas.height/b.height};}
+canvas.addEventListener('pointerdown',evt=>{
+  if(!S.showOverlay||S.playing)return;
+  const arr=els(),p=canvasPoint(evt),indices=[S.sel,...arr.map((_,i)=>i).reverse().filter(i=>i!==S.sel)];
+  for(const i of indices){
+    const e=arr[i];if(!e||e.type==='background')continue;
+    if(e.cutouts){
+      let handle=null;
+      e.cutouts.forEach((cut,k)=>cut.path.forEach((cmd,j)=>{for(let n=1;n<cmd.length;n+=2)if(Math.hypot(p.x-cmd[n],p.y-cmd[n+1])<10)handle=[k,j,n];}));
+      polygonPath(ctx,e);
+      if(handle||ctx.isPointInPath(p.x,p.y)){
+        S.sel=i;S.drag={curve:true,handle,point:p,rect:{...e.region},cutouts:structuredClone(e.cutouts)};
+        canvas.setPointerCapture(evt.pointerId);syncEditor();renderList();renderSubs();render();return;
+      }continue;
+    }
+    const polygons=polygonsOf(e);
+    let vertex=null;
+    polygons.forEach((poly,k)=>poly.forEach(([x,y],j)=>{if(Math.hypot(p.x-x,p.y-y)<15)vertex=[k,j];}));
+    polygonPath(ctx,e);
+    if(vertex||ctx.isPointInPath(p.x,p.y)){
+      e.polygons=structuredClone(polygons);S.sel=i;
+      S.drag={vertex,point:p,rect:{...e.region},polygons:structuredClone(polygons)};
+      canvas.setPointerCapture(evt.pointerId);syncEditor();renderList();renderSubs();render();return;
+    }
+  }
+});
+canvas.addEventListener('pointermove',evt=>{
+  if(!S.drag)return;
+  const e=els()[S.sel],p=canvasPoint(evt),d=S.drag,W=S.cfg.canvas.width,H=S.cfg.canvas.height;
+  if(d.curve){
+    if(d.handle){const [k,j,n]=d.handle;e.cutouts[k].path[j][n]=Math.round(clamp(p.x,0,W-1));e.cutouts[k].path[j][n+1]=Math.round(clamp(p.y,0,H-1));}
+    else{
+      const dx=Math.round(clamp(p.x-d.point.x,-d.rect.x,W-d.rect.x-d.rect.width)),dy=Math.round(clamp(p.y-d.point.y,-d.rect.y,H-d.rect.y-d.rect.height));
+      e.cutouts=structuredClone(d.cutouts);
+      for(const cut of e.cutouts)for(const cmd of cut.path)for(let n=1;n<cmd.length;n+=2){cmd[n]+=dx;cmd[n+1]+=dy;}
+    }
+    bboxFromPolygons(e);markDirty();syncEditor();render();return;
+  }
+  if(d.vertex){const [k,j]=d.vertex;e.polygons[k][j]=[Math.round(clamp(p.x,0,W-1)),Math.round(clamp(p.y,0,H-1))];}
+  else{
+    const dx=Math.round(clamp(p.x-d.point.x,-d.rect.x,W-d.rect.x-d.rect.width));
+    const dy=Math.round(clamp(p.y-d.point.y,-d.rect.y,H-d.rect.y-d.rect.height));
+    e.polygons=d.polygons.map(poly=>poly.map(([x,y])=>[x+dx,y+dy]));
+  }
+  bboxFromPolygons(e);markDirty();syncEditor();render();
+});
+canvas.addEventListener('pointerup',()=>{S.drag=null;});
+
+// ---------- 时间轴 ----------
+function setTime(v) {
+  const dur = totalMs();
+  S.time = clamp(v, 0, dur);
+  $('timeline').value = dur ? Math.round(S.time/dur*1000) : 0;
+  $('tlabel').textContent = `${(S.time/1000).toFixed(2)}s / ${(dur/1000).toFixed(2)}s`;
+  render();
+}
+$('timeline').addEventListener('input', e => { pause(); setTime((+e.target.value)/1000 * totalMs()); if(S.audioAvailable)$('narration').currentTime=(S.cfg.sourceStartMs+S.time)/1000; });
+$('playBtn').addEventListener('click', () => S.playing ? pause() : play());
+function play(){if(!S.cfg)return;if(S.time>=totalMs())S.time=0;S.playing=true;$('playBtn').textContent='⏸';const a=$('narration');if(S.audioAvailable){a.currentTime=(S.cfg.sourceStartMs+S.time)/1000;a.play().catch(()=>toast('可先查看动画，口播正在载入'));}S.last=performance.now();requestAnimationFrame(tick);}
+function pause(){S.playing=false;$('narration').pause();$('playBtn').textContent='▶';}
+function tick(ts) { if (!S.playing) return; setTime($('narration').paused?S.time+(ts-S.last):$('narration').currentTime*1000-S.cfg.sourceStartMs); S.last = ts; if (S.time >= totalMs()) { pause(); return; } requestAnimationFrame(tick); }
+
+// ---------- 保存 ----------
+function markDirty() { S.dirty.add(S.idx); $('dirtyFlag').textContent = '● 未保存'; updateSaveBtns(); }
+function updateSaveBtns() { $('saveBtn').disabled = !S.dirty.has(S.idx) || !!S.scenes[S.idx]?.saving; $('saveAllBtn').disabled = S.dirty.size === 0 || S.scenes.some(s => s.saving); }
+$('saveBtn').addEventListener('click', () => saveScene(S.idx));
+$('saveAllBtn').addEventListener('click', async () => { for (const i of [...S.dirty]) await saveScene(i); });
+async function saveScene(i) {
+  const sc = S.scenes[i];
+  if (sc.saving) return;
+  sc.saving = true; updateSaveBtns();
+  const text = JSON.stringify(sc.cfg, null, 2);
+  try {
+    if (localMode) {
+      const response = await fetch(`api/scenes/${sc.remoteId}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({cfg: sc.cfg, revision: sc.revision})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '本地服务保存失败');
+      sc.revision = result.revision;
+    } else { throw new Error('请通过项目预览服务保存'); }
+    if (JSON.stringify(sc.cfg, null, 2) === text) S.dirty.delete(i);
+    if (i === S.idx) $('dirtyFlag').textContent = S.dirty.has(i) ? '● 未保存' : '';
+    updateSaveBtns(); toast(`已保存：${sc.name}`);
+  } catch (e) { toast(`保存失败：${e.message}`, true); }
+  finally { sc.saving = false; updateSaveBtns(); }
+}
+// ---------- 杂项 ----------
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'Space') { e.preventDefault(); S.playing ? pause() : play(); }
+  else if (e.code === 'ArrowRight') loadScene(S.idx + 1);
+  else if (e.code === 'ArrowLeft') loadScene(S.idx - 1);
+  else if (e.code === 'Delete' && els()[S.sel]) $('delBtn').click();
+});
+window.addEventListener('beforeunload', e => { if (S.dirty.size) { e.preventDefault(); e.returnValue = ''; } });
+let toastTimer;
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', 2400); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+if (localMode) {
+  $('openBtn').textContent = '正在载入…';
+  $('hint').textContent = '正在载入本项目的图片与标注…';
+  openDir();
+}else{
+  $('hint').textContent='请通过项目预览服务打开此页面。';
+}
+</script>
+</body>
+</html>
