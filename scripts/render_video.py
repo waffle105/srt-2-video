@@ -26,7 +26,7 @@ def write_json(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
-def read_audio(path, target):
+def read_audio(path, target, max_padding_samples=0, stats=None):
     chunks = []
     count = 0
     resampler = av.AudioResampler(format='fltp', layout='stereo', rate=RATE)
@@ -39,8 +39,19 @@ def read_audio(path, target):
                     count += take
             if count >= target:
                 break
+        if count < target:
+            for frame in resampler.resample(None):
+                take = min(frame.samples, target-count)
+                if take > 0:
+                    chunks.append(frame.to_ndarray()[:, :take])
+                    count += take
+    padding = target-count
+    if stats is not None:
+        stats.update(decodedDurationMs=count*1000/RATE, tailSilenceMs=padding*1000/RATE)
     if count < target:
-        raise ValueError(f'口播长度不足：需要{target/RATE:.3f}秒，得到{count/RATE:.3f}秒')
+        if padding > max_padding_samples or not chunks:
+            raise ValueError(f'口播长度不足：需要{target/RATE:.3f}秒，得到{count/RATE:.3f}秒')
+        chunks.append(np.zeros((2, padding), dtype=np.float32))
     return np.ascontiguousarray(np.concatenate(chunks, axis=1))
 
 
@@ -53,7 +64,7 @@ def encode_audio(sound, dest, pcm, lo, hi):
         dest.mux(packet)
 
 
-def render(project, output=None, width=1920, fps=24, crf=18, preset='fast', verify_only=False):
+def render(project, output=None, width=1920, fps=24, crf=18, preset='fast', verify_only=False, audio_tail_pad_ms=0):
     clock = time.monotonic()
     root, plan, configs, audio, preflight = load_project(project)
     if verify_only:
@@ -99,7 +110,10 @@ def render(project, output=None, width=1920, fps=24, crf=18, preset='fast', veri
     write_json(audit/'分镜方案.json', plan)
     write_json(audit/'标注及素材校验.json', manifest)
     print('SNAPSHOT='+str(audit), flush=True)
-    pcm = read_audio(audio, samples) if audio else None
+    if not 0 <= audio_tail_pad_ms <= 1000:
+        raise ValueError('显式末尾静音补齐上限必须在0至1000毫秒之间')
+    audio_read_stats = {}
+    pcm = read_audio(audio, samples, round(audio_tail_pad_ms*RATE/1000), audio_read_stats) if audio else None
     first = WatercolorRenderer(root/plan['scenes'][0]['imageFile'], configs[0], width, arrival, smooth)
     height = first.h
     del first
@@ -235,6 +249,7 @@ def render(project, output=None, width=1920, fps=24, crf=18, preset='fast', veri
     report = dict(output=str(output), snapshot=str(audit), totalDurationMs=total_ms,
                   video=info, audio=audio_info, decodedFrames=decoded,
                   sourceAudioSha256=audio_digest,
+                  sourceAudioDecode=audio_read_stats,
                   unillustratedCueIndices=plan.get('unillustratedCueIndices', []),
                   audioExcludedCueIndices=plan.get('audioExcludedCueIndices', []),
                   frozenAnnotationsPreserved=not changed, changedAnnotations=changed,
@@ -259,7 +274,10 @@ if __name__ == '__main__':
     parser.add_argument('--crf', type=int, default=18)
     parser.add_argument('--preset', default='fast')
     parser.add_argument('--verify-only', action='store_true')
+    parser.add_argument('--audio-tail-pad-ms', type=float, default=0,
+                        help='核实口播短于时间轴后，显式允许最多此毫秒的末尾静音，默认不补齐，上限1000')
     args = parser.parse_args()
-    result = render(args.project, args.output, args.width, args.fps, args.crf, args.preset, args.verify_only)
+    result = render(args.project, args.output, args.width, args.fps, args.crf, args.preset, args.verify_only,
+                    args.audio_tail_pad_ms)
     if args.verify_only:
         print(json.dumps(result, ensure_ascii=False, indent=2))
