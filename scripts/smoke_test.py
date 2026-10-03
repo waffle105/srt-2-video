@@ -253,6 +253,18 @@ def check_movie(output, root, plan, configs, with_audio):
     if with_audio:
         samples = round(total_ms*RATE/1000)
         source_pcm = read_audio(root/plan['sourceAudio'], samples)
+        for allowed in (0, 99):
+            try:
+                read_audio(root/plan['sourceAudio'], samples+100, allowed)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('Missing narration was silently padded beyond the explicit limit')
+        padding_stats = {}
+        padded_pcm = read_audio(root/plan['sourceAudio'], samples+100, 100, padding_stats)
+        require(np.array_equal(padded_pcm[:, :samples], source_pcm), 'Tail padding changed original narration')
+        require(not np.any(padded_pcm[:, samples:]), 'Tail padding is not silence')
+        require(abs(padding_stats['tailSilenceMs']-100*1000/RATE) < .001, 'Tail padding audit is incorrect')
         encoded_pcm = read_audio(output, samples)
         correlations = []
         for at in (0.15, plan['scenes'][1]['startMs']/1000-.12, plan['scenes'][1]['startMs']/1000+.12, 3.1):
