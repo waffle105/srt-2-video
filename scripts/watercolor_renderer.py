@@ -57,7 +57,11 @@ class WatercolorRenderer:
                 e,(x,y,x2,y2),matte,field=self.items[i]
                 matte=matte*(1-future[y:y2,x:x2])
                 self.items[i]=(e,(x,y,x2,y2),matte,field)
-                future|=cv2.dilate(self.occupied[i].astype(np.uint8),kernel)
+                # Protection must stay inside a future group's real coverage.
+                # Otherwise the guard erases pixels that no later group paints,
+                # leaving hairline background seams along shared polygon edges.
+                guard=cv2.dilate(self.occupied[i].astype(np.uint8),kernel)
+                future|=guard*(self.full_mattes[i]>.02).astype(np.uint8)
         self.final=self.frame(cfg['sceneDurationMs'])
 
     def frame(self,t):
