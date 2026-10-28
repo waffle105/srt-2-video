@@ -264,7 +264,12 @@ function groupSources(arr,w,h){
       for(let j=0;j<w*h;j++)if(raw.data[j*4+3]>5&&ink.data[j*4+3]>38)occupied.data[j*4+3]=255;
       mc.globalCompositeOperation='destination-out';mc.drawImage(future,0,0);mc.globalCompositeOperation='source-over';
       const mask=document.createElement('canvas');mask.width=w;mask.height=h;mask.getContext('2d').putImageData(occupied,0,0);
-      for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy<=9)fc.drawImage(mask,dx,dy);
+      const guard=document.createElement('canvas');guard.width=w;guard.height=h;const gc=guard.getContext('2d');
+      for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)if(dx*dx+dy*dy<=9)gc.drawImage(mask,dx,dy);
+      // Keep the safety guard inside this group's real matte, so shared edges
+      // cannot erase pixels outside the area a future group will repaint.
+      const boundary=document.createElement('canvas');boundary.width=w;boundary.height=h;boundary.getContext('2d').putImageData(raw,0,0);
+      gc.globalCompositeOperation='destination-in';gc.drawImage(boundary,0,0);fc.drawImage(guard,0,0);
     }
   }
   allowedLayers=arr.map((e,i)=>{
